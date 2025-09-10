@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Products</title>
+
+  <!-- Tailwind Play CDN (good for prototypes) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    /* Extra custom animations not in Tailwind defaults */
+    @keyframes glow {
+      0% { box-shadow: 0 0 0 rgba(255,215,0,0.0); }
+      50% { box-shadow: 0 6px 20px rgba(255,215,0,0.18); }
+      100% { box-shadow: 0 0 0 rgba(255,215,0,0.0); }
+    }
+    .glow-animate { animation: glow 1.2s ease-in-out; }
+
+    @keyframes bounce-small {
+      0% { transform: translateY(0); }
+      25% { transform: translateY(-6px); }
+      50% { transform: translateY(0); }
+      75% { transform: translateY(-3px); }
+      100% { transform: translateY(0); }
+    }
+    .bounce-small { animation: bounce-small 500ms ease; }
+
+    /* blinking badge */
+    @keyframes blink {
+      0%, 60%, 100% { opacity: 1; transform: scale(1); }
+      30% { opacity: 0.6; transform: scale(0.98); }
+    }
+    .blink { animation: blink 1.6s infinite; }
+  </style>
+</head>
+<body class="bg-gray-50 text-slate-800 min-h-screen">
+
+  <!-- HEADER -->
+   <header class="bg-white shadow sticky top-0 z-20"> 
+     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"> 
+      <div class="flex items-center justify-between h-16"> 
+        <div class="flex items-center gap-4"> 
+           <a class="flex items-center gap-3" href="index.html"> 
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-white font-bold">S</div>
+            <div class="hidden sm:block">
+            <div class="text-lg font-semibold">Stackly</div>
+              <div class="text-xs text-slate-500 -mt-0.5"></div>
+            </div>
+          </a>
+        </div>
+
+        <!-- search & filters -->
+        <div class="flex-1 mx-6">
+          <div class="flex gap-3 items-center">
+            <div class="flex-1">
+              <label for="search" class="sr-only">Search products</label>
+              <input id="search" type="search" placeholder="Search products, e.g. 'phone' or 'laptops'..." class="w-full rounded-lg border border-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+            </div>
+
+            <select id="sort" class="rounded-lg border border-slate-200 px-3 py-2 focus:outline-none">
+              <option value="featured">Featured</option>
+              <option value="price-asc">Price: Low → High</option>
+              <option value="price-desc">Price: High → Low</option>
+              <option value="newest">Newest</option>
+            </select>
+
+            <button id="clearBtn" class="hidden sm:inline-block bg-slate-100 px-3 py-2 rounded-lg text-sm">Clear</button>
+          </div>
+        </div>
+
+        <!-- cart icon -->
+        <div class="flex items-center gap-4">
+          <button id="cartBtn" class="relative p-2 rounded-lg hover:bg-slate-100">
+            <svg id="cartIcon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l3-8H6.4M7 13L5.4 5M7 13l-2 6h12l-2-6M10 21a1 1 0 11-2 0 1 1 0 012 0zm8 0a1 1 0 11-2 0 1 1 0 012 0z" />
+            </svg>
+            <span id="cartCount" class="absolute -top-1 -right-1 bg-red-600 text-white text-xs font-semibold px-1.5 rounded-full">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- PAGE CONTENT -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Categories -->
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex gap-2 items-center flex-wrap">
+        <button data-cat="all" class="category-btn px-3 py-1 rounded-full bg-indigo-600 text-white text-sm">All</button>
+        <button data-cat="phones" class="category-btn px-3 py-1 rounded-full bg-slate-100 text-sm">Phones</button>
+        <button data-cat="laptops" class="category-btn px-3 py-1 rounded-full bg-slate-100 text-sm">Laptops</button>
+        <button data-cat="accessories" class="category-btn px-3 py-1 rounded-full bg-slate-100 text-sm">Accessories</button>
+        <button data-cat="home" class="category-btn px-3 py-1 rounded-full bg-slate-100 text-sm">Home Appliances</button>
+      </div>
+
+      <!-- small summary -->
+      <div class="text-sm text-slate-600" id="resultsSummary">Showing <span id="resultsCount">0</span> products</div>
+    </div>
+
+    <!-- products grid -->
+    <section id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <!-- products will be injected here -->
+    </section>
+
+    <!-- load more (optional) -->
+    <div class="mt-8 text-center">
+      <button id="loadMore" class="px-4 py-2 bg-white border border-slate-200 rounded-lg shadow-sm hidden">Load more</button>
+    </div>
+  </main>
+
+  <!-- CART DRAWER -->
+  <aside id="cartDrawer" class="fixed right-0 top-0 h-full w-full sm:w-96 bg-white shadow-lg transform translate-x-full transition-transform duration-300 z-30">
+    <div class="p-4 border-b flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <svg class="h-6 w-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l3-8H6.4M7 13L5.4 5M7 13l-2 6h12l-2-6M10 21a1 1 0 11-2 0 1 1 0 012 0zm8 0a1 1 0 11-2 0 1 1 0 012 0z"/>
+        </svg>
+        <h3 class="text-lg font-semibold">Your Cart</h3>
+      </div>
+      <button id="closeCart" class="text-slate-500 hover:text-slate-900">Close</button>
+    </div>
+
+    <div class="p-4 flex-1 overflow-y-auto" id="cartItemsContainer">
+      <!-- cart items injected here -->
+    </div>
+
+    <div class="p-4 border-t">
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-sm text-slate-600">Subtotal</div>
+        <div class="text-lg font-semibold" id="cartSubtotal">₹0</div>
+      </div>
+      <div class="flex gap-3">
+        <button id="checkoutBtn" class="flex-1 bg-indigo-600 text-white px-4 py-2 rounded-lg">Checkout</button>
+        <button id="clearCart" class="bg-slate-100 px-4 py-2 rounded-lg">Clear</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- overlay when drawer open -->
+  <div id="overlay" class="fixed inset-0 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-300 z-20"></div>
+
+  <script>
+    /*******************************
+     * Sample product data
+     * In real use, fetch from backend or replace with templating.
+     *******************************/
+    const PRODUCTS = [
+      { id: 'p1', title: 'Aurora Smartphone X1', price: 19999, oldPrice: 24999, category: 'phones', img: 'https://picsum.photos/seed/phone1/400/300', deal: true, featured: true, new: true },
+      { id: 'p2', title: 'ZenBook Pro 14', price: 75999, oldPrice: 84999, category: 'laptops', img: 'https://picsum.photos/seed/lap1/400/300', deal: false, featured: true, new: false },
+      { id: 'p3', title: 'AirBuds S - Wireless', price: 2999, oldPrice: 3999, category: 'accessories', img: 'https://picsum.photos/seed/ear1/400/300', deal: true, featured: false, new: true },
+      { id: 'p4', title: 'Smart LED TV 43"', price: 27999, oldPrice: 31999, category: 'home', img: 'https://picsum.photos/seed/tv1/400/300', deal: false, featured: false, new: true },
+      { id: 'p5', title: 'Gaming Laptop G7', price: 99999, oldPrice: 119999, category: 'laptops', img: 'https://picsum.photos/seed/lap2/400/300', deal: true, featured: true, new: false },
+      { id: 'p6', title: 'PowerBank 20k', price: 1299, oldPrice: 1999, category: 'accessories', img: 'https://picsum.photos/seed/pb1/400/300', deal: false, featured: false, new: false },
+      { id: 'p7', title: 'Flip Smartphone Z', price: 34999, oldPrice: null, category: 'phones', img: 'https://picsum.photos/seed/phone2/400/300', deal: false, featured: true, new: true },
+      { id: 'p8', title: 'Blender Pro 800W', price: 4599, oldPrice: 5999, category: 'home', img: 'https://picsum.photos/seed/blend1/400/300', deal: true, featured: false, new: false },
+      // add more sample products as needed
+    ];
+
+    /*******************************
+     * State
+     *******************************/
+    let state = {
+      products: PRODUCTS.slice(),
+      filtered: PRODUCTS.slice(),
+      cart: {}, // { productId: qty }
+      activeCategory: 'all',
+      search: '',
+      sort: 'featured',
+    };
+
+    // load cart from localStorage
+    (function restoreCart() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('stackly_cart') || '{}');
+        if (saved && typeof saved === 'object') state.cart = saved;
+      } catch(e) { state.cart = {}; }
+    })();
+
+    /*******************************
+     * DOM refs
+     *******************************/
+    const productsGrid = document.getElementById('productsGrid');
+    const resultsCount = document.getElementById('resultsCount');
+    const searchInput = document.getElementById('search');
+    const sortSelect = document.getElementById('sort');
+    const resultsSummary = document.getElementById('resultsSummary');
+    const cartCount = document.getElementById('cartCount');
+    const cartBtn = document.getElementById('cartBtn');
+    const cartDrawer = document.getElementById('cartDrawer');
+    const overlay = document.getElementById('overlay');
+    const closeCart = document.getElementById('closeCart');
+    const cartItemsContainer = document.getElementById('cartItemsContainer');
+    const cartSubtotalEl = document.getElementById('cartSubtotal');
+    const clearCartBtn = document.getElementById('clearCart');
+    const checkoutBtn = document.getElementById('checkoutBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const categoryBtns = Array.from(document.getElementsByClassName('category-btn'));
+
+    /*******************************
+     * Helpers
+     *******************************/
+    function saveCart() {
+      localStorage.setItem('stackly_cart', JSON.stringify(state.cart));
+    }
+
+    function formatINR(n) {
+      // Basic formatting for INR with rupee symbol
+      return '₹' + n.toLocaleString('en-IN');
+    }
+
+    function getCartCount() {
+      return Object.values(state.cart).reduce((s, q) => s + q, 0);
+    }
+
+    function getCartSubtotal() {
+      return Object.entries(state.cart).reduce((sum, [id, qty]) => {
+        const p = state.products.find(x => x.id === id);
+        return sum + (p ? p.price * qty : 0);
+      }, 0);
+    }
+
+    /*******************************
+     * Rendering functions
+     *******************************/
+    function renderProducts(list) {
+      productsGrid.innerHTML = '';
+      if (!list.length) {
+        productsGrid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-500">No products found.</div>';
+      }
+      list.forEach(p => {
+        const card = document.createElement('article');
+        card.className = `
+          bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transform hover:-translate-y-1 transition
+          flex flex-col
+        `;
+        card.innerHTML = `
+          <div class="relative">
+            <img src="${p.img}" alt="${escapeHtml(p.title)}" class="w-full h-44 object-cover" />
+            ${p.deal ? `<div class="absolute left-3 top-3 px-2 py-0.5 rounded-md text-xs font-semibold bg-red-600 text-white blink">Deal</div>` : ''}
+            ${p.new ? `<div class="absolute right-3 top-3 px-2 py-0.5 rounded-md text-xs font-semibold bg-green-600 text-white">New</div>` : ''}
+            <button data-id="${p.id}" class="quickViewBtn absolute left-3 bottom-3 bg-white/90 px-2 py-1 rounded-md text-xs border">Quick view</button>
+          </div>
+          <div class="p-4 flex-1 flex flex-col">
+            <h4 class="font-medium text-sm mb-1">${escapeHtml(p.title)}</h4>
+            <div class="flex items-baseline gap-3 mb-3">
+              <div class="text-lg font-semibold">${formatINR(p.price)}</div>
+              ${p.oldPrice ? `<div class="text-sm text-slate-400 line-through">${formatINR(p.oldPrice)}</div>` : ''}
+            </div>
+            <div class="mt-auto flex items-center gap-3">
+              <button data-id="${p.id}" class="addBtn flex-1 text-sm px-3 py-2 rounded-lg border hover:bg-indigo-600 hover:text-white transition">Add to cart</button>
+              <button data-id="${p.id}" class="favBtn p-2 rounded-lg border hover:bg-slate-100" title="Wishlist">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318A4.5 4.5 0 0112 7.5c1.657 0 3.156-.804 4.182-1.682a4.5 4.5 0 116.364 6.364L12 21.5 4.318 13.682a4.5 4.5 0 010-6.364z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+        productsGrid.appendChild(card);
+      });
+
+      resultsCount.textContent = list.length;
+    }
+
+    function renderCart() {
+      cartItemsContainer.innerHTML = '';
+      const entries = Object.entries(state.cart);
+      if (entries.length === 0) {
+        cartItemsContainer.innerHTML = '<div class="text-sm text-slate-500 text-center py-10">Your cart is empty.</div>';
+      } else {
+        entries.forEach(([id, qty]) => {
+          const p = state.products.find(x => x.id === id);
+          if (!p) return;
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-3 mb-4';
+          row.innerHTML = `
+            <img src="${p.img}" class="w-16 h-12 object-cover rounded" alt="${escapeHtml(p.title)}" />
+            <div class="flex-1">
+              <div class="text-sm font-medium">${escapeHtml(p.title)}</div>
+              <div class="text-xs text-slate-500">${formatINR(p.price)} each</div>
+              <div class="text-xs text-slate-400">${formatINR(p.price * qty)} total</div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button data-id="${p.id}" class="decBtn px-2 py-1 rounded border">-</button>
+              <div class="px-2">${qty}</div>
+              <button data-id="${p.id}" class="incBtn px-2 py-1 rounded border">+</button>
+            </div>
+            <button data-id="${p.id}" class="removeBtn text-red-600 ml-2" title="Remove">✕</button>
+          `;
+          cartItemsContainer.appendChild(row);
+        });
+      }
+      cartCount.textContent = getCartCount();
+      cartSubtotalEl.textContent = formatINR(getCartSubtotal());
+    }
+
+    /*******************************
+     * Filtering & Sorting logic
+     *******************************/
+    function applyFilters() {
+      const s = state.search.trim().toLowerCase();
+      let list = state.products.filter(p => {
+        if (state.activeCategory !== 'all' && p.category !== state.activeCategory) return false;
+        if (s) {
+          const text = (p.title + ' ' + p.category).toLowerCase();
+          return text.includes(s);
+        }
+        return true;
+      });
+
+      // sorting
+      switch (state.sort) {
+        case 'price-asc': list.sort((a,b) => a.price - b.price); break;
+        case 'price-desc': list.sort((a,b) => b.price - a.price); break;
+        case 'newest': list.sort((a,b) => (b.new?1:0) - (a.new?1:0)); break;
+        default: // featured
+          list.sort((a,b) => (b.featured?1:0) - (a.featured?1:0));
+      }
+
+      state.filtered = list;
+      renderProducts(list);
+      resultsSummary.style.display = list.length ? 'block' : 'none';
+    }
+
+    /*******************************
+     * UI Helpers & Events
+     *******************************/
+    function bindUI() {
+      // search
+      searchInput.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        applyFilters();
+      });
+
+      // sort
+      sortSelect.addEventListener('change', (e) => {
+        state.sort = e.target.value;
+        applyFilters();
+      });
+
+      // clear
+      clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        state.search = '';
+        sortSelect.value = 'featured';
+        state.sort = 'featured';
+        state.activeCategory = 'all';
+        categoryBtns.forEach(b => b.classList.remove('bg-indigo-600','text-white'));
+        categoryBtns[0].classList.add('bg-indigo-600','text-white');
+        applyFilters();
+      });
+
+      // category buttons
+      categoryBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          categoryBtns.forEach(b => b.classList.remove('bg-indigo-600','text-white'));
+          btn.classList.add('bg-indigo-600','text-white');
+          state.activeCategory = btn.dataset.cat;
+          applyFilters();
+        });
+      });
+
+      // delegated clicks: add to cart, quick view, wishlist
+      productsGrid.addEventListener('click', (e) => {
+        const add = e.target.closest('.addBtn');
+        const quick = e.target.closest('.quickViewBtn');
+        if (add) {
+          const id = add.dataset.id;
+          addToCart(id);
+          animateAdd(add);
+        } else if (quick) {
+          const id = quick.dataset.id;
+          alert('Quick view: ' + id + '\\n(you can implement a modal here)');
+        }
+      });
+
+      // cart open/close
+      cartBtn.addEventListener('click', openCart);
+      closeCart.addEventListener('click', closeCartDrawer);
+      overlay.addEventListener('click', closeCartDrawer);
+
+      // cart interactions (inc/dec/remove)
+      cartItemsContainer.addEventListener('click', (e) => {
+        const inc = e.target.closest('.incBtn');
+        const dec = e.target.closest('.decBtn');
+        const rem = e.target.closest('.removeBtn');
+        if (inc) {
+          const id = inc.dataset.id;
+          state.cart[id] = (state.cart[id] || 0) + 1;
+          saveCart();
+          renderCart();
+        } else if (dec) {
+          const id = dec.dataset.id;
+          state.cart[id] = Math.max(0, (state.cart[id] || 0) - 1);
+          if (state.cart[id] === 0) delete state.cart[id];
+          saveCart();
+          renderCart();
+        } else if (rem) {
+          const id = rem.dataset.id;
+          delete state.cart[id];
+          saveCart();
+          renderCart();
+        }
+      });
+
+      clearCartBtn.addEventListener('click', () => {
+        state.cart = {};
+        saveCart();
+        renderCart();
+      });
+
+      checkoutBtn.addEventListener('click', () => {
+        if (getCartCount() === 0) return alert('Your cart is empty.');
+        // placeholder checkout flow
+        alert('Proceeding to checkout — subtotal: ' + formatINR(getCartSubtotal()));
+      });
+
+      // Load more (if using pagination)
+      document.getElementById('loadMore').addEventListener('click', () => {
+        // placeholder
+        alert('Load more pressed — implement server pagination here.');
+      });
+    }
+
+    /*******************************
+     * Add to cart logic + animations
+     *******************************/
+    function addToCart(id, qty=1) {
+      state.cart[id] = (state.cart[id] || 0) + qty;
+      saveCart();
+      renderCart();
+      // cart icon bounce + glow
+      const icon = document.getElementById('cartIcon');
+      icon.classList.add('bounce-small');
+      setTimeout(() => icon.classList.remove('bounce-small'), 520);
+
+      // small glow on header cart button
+      cartBtn.classList.add('glow-animate');
+      setTimeout(() => cartBtn.classList.remove('glow-animate'), 1200);
+    }
+
+    function animateAdd(button) {
+      // quick visual feedback on button
+      button.classList.add('bg-indigo-600','text-white','transform','scale-95');
+      setTimeout(() => button.classList.remove('bg-indigo-600','text-white','transform','scale-95'), 260);
+    }
+
+    function openCart() {
+      cartDrawer.style.transform = 'translateX(0%)';
+      overlay.classList.remove('pointer-events-none');
+      overlay.style.opacity = '1';
+    }
+    function closeCartDrawer() {
+      cartDrawer.style.transform = 'translateX(100%)';
+      overlay.style.opacity = '0';
+      setTimeout(() => overlay.classList.add('pointer-events-none'), 300);
+    }
+
+    /*******************************
+     * Utilities
+     *******************************/
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /*******************************
+     * Init
+     *******************************/
+    function init() {
+      bindUI();
+      applyFilters();
+      renderCart();
+    }
+
+    // attach event delegation for add buttons rendered dynamically
+    document.addEventListener('click', (e) => {
+      const addBtn = e.target.closest('.addBtn');
+      if (addBtn) {
+        addToCart(addBtn.dataset.id);
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
